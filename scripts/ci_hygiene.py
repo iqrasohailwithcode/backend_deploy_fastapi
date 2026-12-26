@@ -39,6 +39,7 @@ FORBIDDEN_NAMES = frozenset({"next-env.d.ts"})
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Google API key pattern", re.compile(r"AIza[0-9A-Za-z_-]{30,40}")),
+    ("Groq API key pattern", re.compile(r"\bgsk_[A-Za-z0-9]{20,}")),
     ("OpenAI API key pattern", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}")),
     (
         "GitHub token pattern",
@@ -61,7 +62,7 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "Hardcoded secret assignment",
         re.compile(
-            r"(?i)\b(?:api_key|apikey|secret_key|jwt_secret|gemini_api_key|chat_api_key|"
+            r"(?i)\b(?:api_key|apikey|secret_key|jwt_secret|groq_api_key|chat_api_key|"
             r"client_secret|database_url|db_password|password|passwd|access_token|auth_token)\b"
             r"\s*[:=]\s*['\"]([^'\"\n]{8,})['\"]"
         ),
@@ -69,7 +70,7 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "Environment secret value",
         re.compile(
-            r"(?im)^[ \t]*(?:GEMINI_API_KEY|CHAT_API_KEY|NEXT_PUBLIC_CHAT_API_KEY|API_KEY|"
+            r"(?im)^[ \t]*(?:GROQ_API_KEY|CHAT_API_KEY|NEXT_PUBLIC_CHAT_API_KEY|API_KEY|"
             r"SECRET_KEY|JWT_SECRET|DATABASE_URL|DB_PASSWORD|PASSWORD|ACCESS_TOKEN|"
             r"CLIENT_SECRET)[ \t]*=[ \t]*([^\s#][^\r\n]*)"
         ),

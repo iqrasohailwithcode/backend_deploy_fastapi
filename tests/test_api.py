@@ -1,4 +1,4 @@
-"""Contract, security, validation, rate-limit, and configuration tests."""
+"""Contract, security, validation, rate-limit, metadata, and configuration tests."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import asyncio
 import secrets
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -16,8 +17,8 @@ import main
 
 def make_settings(**overrides: Any) -> main.Settings:
     values: dict[str, Any] = {
-        "gemini_api_key": secrets.token_urlsafe(24),
-        "base_url": "https://example.invalid/v1",
+        "groq_api_key": secrets.token_urlsafe(24),
+        "base_url": "https://api.groq.com/openai/v1",
         "model_name": "test-model",
         "cors_origins": ("http://localhost:3000",),
         "chat_api_key": None,
@@ -36,6 +37,21 @@ def static_runner(reply: str = "Use dataclasses for structured data.") -> main.C
     return run
 
 
+def assert_chat_metadata(payload: dict[str, Any], *, model: str = "test-model") -> None:
+    assert set(payload) == {"response", "model", "latency_ms", "timestamp"}
+    assert payload["model"] == model
+    latency_ms = payload["latency_ms"]
+    assert isinstance(latency_ms, int)
+    assert not isinstance(latency_ms, bool)
+    assert 0 <= latency_ms < 10_000
+    timestamp = payload["timestamp"]
+    assert isinstance(timestamp, str)
+    assert timestamp.endswith("Z")
+    parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    assert parsed.utcoffset() == timedelta(0)
+    assert abs((datetime.now(UTC) - parsed).total_seconds()) < 60
+
+
 def test_root(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
@@ -45,13 +61,42 @@ def test_root(client: TestClient) -> None:
 def test_health(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {
+        "status": "ok",
+        "service": "fastapi",
+        "provider": "groq",
+        "model": "test-model",
+        "version": "1.0.0",
+    }
+
+
+def test_health_reports_configured_model() -> None:
+    settings = make_settings(model_name="llama-3.3-70b-versatile")
+    client = TestClient(main.create_app(settings=settings, chat_runner=static_runner()))
+    response = client.get("/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["service"] == "fastapi"
+    assert body["provider"] == "groq"
+    assert body["model"] == "llama-3.3-70b-versatile"
+    assert body["version"] == main.APP_VERSION
+
+
+def test_provider_defaults() -> None:
+    assert main.PROVIDER_NAME == "groq"
+    assert main.SERVICE_NAME == "fastapi"
+    assert main.DEFAULT_MODEL == "llama-3.3-70b-versatile"
+    assert main.DEFAULT_BASE_URL_EXAMPLE == "https://api.groq.com/openai/v1"
 
 
 def test_openapi_metadata(client: TestClient) -> None:
     schema = client.get("/openapi.json").json()
     assert schema["info"]["title"] == main.APP_NAME
     assert schema["info"]["version"] == "1.0.0"
+    description = schema["info"]["description"]
+    assert "Groq" in description
+    assert "live FastAPI inspector" in description
     assert set(schema["paths"]) == {"/", "/health", "/chat"}
 
 
@@ -65,8 +110,32 @@ def test_chat_success_trims_message_and_calls_runner() -> None:
     client = TestClient(main.create_app(settings=make_settings(), chat_runner=echo))
     response = client.post("/chat", json={"message": "  What is a list?  "})
     assert response.status_code == 200
-    assert response.json() == {"response": "Python lists are mutable sequences."}
+    body = response.json()
+    assert body["response"] == "Python lists are mutable sequences."
+    assert_chat_metadata(body)
     assert received == ["What is a list?"]
+
+
+def test_chat_returns_configured_model() -> None:
+    settings = make_settings(model_name="llama-3.3-70b-versatile")
+    client = TestClient(main.create_app(settings=settings, chat_runner=static_runner()))
+    response = client.post("/chat", json={"message": "hello"})
+    assert response.status_code == 200
+    assert_chat_metadata(response.json(), model="llama-3.3-70b-versatile")
+
+
+def test_chat_latency_reflects_runner_duration() -> None:
+    async def delayed(_message: str) -> str:
+        await asyncio.sleep(0.06)
+        return "Delayed answer."
+
+    client = TestClient(main.create_app(settings=make_settings(), chat_runner=delayed))
+    response = client.post("/chat", json={"message": "hello"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["response"] == "Delayed answer."
+    assert_chat_metadata(body)
+    assert 40 <= body["latency_ms"] < 5000
 
 
 @pytest.mark.parametrize(
@@ -110,7 +179,9 @@ def test_chat_accepts_max_length_message(client: TestClient) -> None:
     message = "x" * main.MAX_MESSAGE_LENGTH
     response = client.post("/chat", json={"message": message})
     assert response.status_code == 200
-    assert response.json() == {"response": "Use dataclasses for structured data."}
+    body = response.json()
+    assert body["response"] == "Use dataclasses for structured data."
+    assert_chat_metadata(body)
 
 
 def test_upstream_error_is_sanitized() -> None:
@@ -185,7 +256,9 @@ def test_optional_api_key_is_enforced() -> None:
     assert missing.json() == {"detail": "Invalid or missing API key."}
     assert missing.headers.get("WWW-Authenticate") == "ApiKey"
     assert accepted.status_code == 200
-    assert accepted.json() == {"response": "Use dataclasses for structured data."}
+    body = accepted.json()
+    assert body["response"] == "Use dataclasses for structured data."
+    assert_chat_metadata(body)
 
 
 def test_cors_allowlist_and_no_credentials() -> None:
@@ -230,9 +303,9 @@ def test_settings_from_env_loads_valid_configuration(
 ) -> None:
     secret_key = secrets.token_urlsafe(24)
     chat_key = secrets.token_urlsafe(24)
-    monkeypatch.setenv("GEMINI_API_KEY", secret_key)
-    monkeypatch.setenv("BASE_URL", "https://provider.example.test/v1/")
-    monkeypatch.setenv("MODEL_NAME", "custom-model")
+    monkeypatch.setenv("GROQ_API_KEY", secret_key)
+    monkeypatch.setenv("BASE_URL", "https://api.groq.com/openai/v1")
+    monkeypatch.setenv("MODEL_NAME", "custom-groq-model")
     monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test/, http://localhost:3000")
     monkeypatch.setenv("CHAT_API_KEY", chat_key)
     monkeypatch.setenv("RATE_LIMIT_REQUESTS", "7")
@@ -240,9 +313,9 @@ def test_settings_from_env_loads_valid_configuration(
     monkeypatch.setenv("REQUEST_TIMEOUT_SECONDS", "15")
 
     settings = main.Settings.from_env()
-    assert settings.gemini_api_key == secret_key
-    assert settings.base_url == "https://provider.example.test/v1/"
-    assert settings.model_name == "custom-model"
+    assert settings.groq_api_key == secret_key
+    assert settings.base_url == "https://api.groq.com/openai/v1"
+    assert settings.model_name == "custom-groq-model"
     assert settings.cors_origins == ("https://app.example.test", "http://localhost:3000")
     assert settings.chat_api_key == chat_key
     assert settings.rate_limit_requests == 7
@@ -253,8 +326,8 @@ def test_settings_from_env_loads_valid_configuration(
 
 
 def test_settings_from_env_uses_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", secrets.token_urlsafe(24))
-    monkeypatch.setenv("BASE_URL", "https://provider.example.test/v1")
+    monkeypatch.setenv("GROQ_API_KEY", secrets.token_urlsafe(24))
+    monkeypatch.setenv("BASE_URL", "https://api.groq.com/openai/v1")
     for name in (
         "MODEL_NAME",
         "CORS_ORIGINS",
@@ -266,7 +339,7 @@ def test_settings_from_env_uses_defaults(monkeypatch: pytest.MonkeyPatch) -> Non
         monkeypatch.delenv(name, raising=False)
 
     settings = main.Settings.from_env()
-    assert settings.model_name == main.DEFAULT_MODEL
+    assert settings.model_name == "llama-3.3-70b-versatile"
     assert settings.cors_origins == main.DEFAULT_CORS_ORIGINS
     assert settings.chat_api_key is None
     assert settings.rate_limit_requests == main.DEFAULT_RATE_LIMIT_REQUESTS
@@ -277,8 +350,8 @@ def test_settings_from_env_uses_defaults(monkeypatch: pytest.MonkeyPatch) -> Non
 @pytest.mark.parametrize(
     ("name", "bad_value"),
     [
-        ("GEMINI_API_KEY", ""),
-        ("GEMINI_API_KEY", "has space"),
+        ("GROQ_API_KEY", ""),
+        ("GROQ_API_KEY", "has space"),
         ("BASE_URL", ""),
         ("BASE_URL", "ftp://example.test/v1"),
         ("BASE_URL", "https://user:pass@example.test/v1"),
@@ -300,7 +373,7 @@ def test_settings_from_env_rejects_invalid_values(
     bad_value: str,
 ) -> None:
     for env_name in (
-        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
         "BASE_URL",
         "MODEL_NAME",
         "CORS_ORIGINS",
@@ -310,17 +383,17 @@ def test_settings_from_env_rejects_invalid_values(
         "REQUEST_TIMEOUT_SECONDS",
     ):
         monkeypatch.delenv(env_name, raising=False)
-    monkeypatch.setenv("GEMINI_API_KEY", secrets.token_urlsafe(24))
-    monkeypatch.setenv("BASE_URL", "https://provider.example.test/v1")
+    monkeypatch.setenv("GROQ_API_KEY", secrets.token_urlsafe(24))
+    monkeypatch.setenv("BASE_URL", "https://api.groq.com/openai/v1")
     monkeypatch.setenv(name, bad_value)
     with pytest.raises(RuntimeError):
         main.Settings.from_env()
 
 
 def test_missing_required_env_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("BASE_URL", raising=False)
-    with pytest.raises(RuntimeError, match="GEMINI_API_KEY is required"):
+    with pytest.raises(RuntimeError, match="GROQ_API_KEY is required"):
         main.Settings.from_env()
 
 

@@ -3,6 +3,6 @@
 import os
 import secrets
 
-os.environ.setdefault("GEMINI_API_KEY", secrets.token_urlsafe(24))
-os.environ.setdefault("BASE_URL", "https://example.invalid/v1")
-os.environ.setdefault("MODEL_NAME", "test-model")
+os.environ.setdefault("GROQ_API_KEY", secrets.token_urlsafe(24))
+os.environ.setdefault("BASE_URL", "https://api.groq.com/openai/v1")
+os.environ.setdefault("MODEL_NAME", "llama-3.3-70b-versatile")

@@ -6,11 +6,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Next.js + FastAPI AI Starter",
   description:
-    "A production-hardened Next.js chat interface for a FastAPI backend powered by OpenAI Agents SDK and Gemini.",
+    "A production-hardened Next.js chat interface and live FastAPI inspector, powered by Groq (Llama 3.3 70B) and the OpenAI Agents SDK.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07090c",
+  themeColor: "#0B0E13",
   colorScheme: "dark",
 };
 

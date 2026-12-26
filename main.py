@@ -1,7 +1,7 @@
 """Hardened Next.js + FastAPI AI chat starter backend.
 
 This service exposes a small, typed FastAPI surface around an OpenAI Agents SDK
-agent configured for Gemini's OpenAI-compatible Chat Completions endpoint.
+agent configured for Groq's OpenAI-compatible Chat Completions endpoint.
 Secrets are read from the environment only; strict validation, allow-listed
 CORS, optional API-key checks, per-client rate limiting, and sanitized upstream
 errors keep the starter safe to expose in demos and small deployments.
@@ -19,6 +19,7 @@ import time
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -38,7 +39,10 @@ logger = logging.getLogger(__name__)
 
 APP_NAME = "Next.js + FastAPI AI Starter"
 APP_VERSION = "1.0.0"
-DEFAULT_MODEL = "gemini-2.5-flash"
+SERVICE_NAME = "fastapi"
+PROVIDER_NAME = "groq"
+DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_BASE_URL_EXAMPLE = "https://api.groq.com/openai/v1"
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -63,7 +67,7 @@ ChatRunner = Callable[[str], Awaitable[str]]
 class Settings:
     """Validated runtime configuration loaded from environment variables."""
 
-    gemini_api_key: str = field(repr=False)
+    groq_api_key: str = field(repr=False)
     base_url: str
     model_name: str = DEFAULT_MODEL
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
@@ -77,7 +81,7 @@ class Settings:
         """Build settings from the process environment, failing fast if invalid."""
 
         return cls(
-            gemini_api_key=_load_required_secret("GEMINI_API_KEY"),
+            groq_api_key=_load_required_secret("GROQ_API_KEY"),
             base_url=_load_base_url(),
             model_name=_load_model_name(),
             cors_origins=_load_cors_origins(),
@@ -132,7 +136,7 @@ def _load_base_url() -> str:
     if not value:
         raise RuntimeError(
             "BASE_URL is required. Set it to the OpenAI-compatible provider endpoint, "
-            "for example https://generativelanguage.googleapis.com/v1beta/openai/."
+            f"for example {DEFAULT_BASE_URL_EXAMPLE}."
         )
     if any(character.isspace() for character in value):
         raise RuntimeError("BASE_URL must not contain whitespace.")
@@ -220,9 +224,15 @@ def _load_int_env(name: str, *, default: int, minimum: int, maximum: int) -> int
     return value
 
 
+def _utc_timestamp() -> str:
+    """Return the current UTC time as an ISO-8601 string with a Z suffix."""
+
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def _build_agent_runner(settings: Settings) -> ChatRunner:
     client = AsyncOpenAI(
-        api_key=settings.gemini_api_key,
+        api_key=settings.groq_api_key,
         base_url=settings.base_url,
         timeout=float(settings.request_timeout_seconds),
         max_retries=1,
@@ -291,6 +301,10 @@ class RootResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
+    service: Literal["fastapi"] = "fastapi"
+    provider: Literal["groq"] = "groq"
+    model: str
+    version: str = APP_VERSION
 
 
 class ChatRequest(BaseModel):
@@ -308,6 +322,9 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     response: str
+    model: str
+    latency_ms: int
+    timestamp: str
 
 
 def _sanitize_validation_errors(exc: RequestValidationError) -> list[dict[str, object]]:
@@ -346,8 +363,8 @@ def create_app(
         title=APP_NAME,
         version=APP_VERSION,
         description=(
-            "Starter API for a Next.js chat interface backed by a FastAPI service "
-            "and an OpenAI Agents SDK agent running on Gemini."
+            "Starter API for a Next.js chat interface and live FastAPI inspector, "
+            "backed by an OpenAI Agents SDK agent running on Groq's OpenAI-compatible endpoint."
         ),
     )
     application.add_middleware(
@@ -374,7 +391,7 @@ def create_app(
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     def health() -> HealthResponse:
-        return HealthResponse(status="ok")
+        return HealthResponse(model=resolved_settings.model_name)
 
     @application.post("/chat", response_model=ChatResponse, tags=["chat"])
     async def chat(
@@ -402,6 +419,7 @@ def create_app(
                 headers={"Retry-After": str(retry_after)},
             )
 
+        started_at = time.perf_counter()
         try:
             answer = await asyncio.wait_for(
                 runner(payload.message),
@@ -418,6 +436,7 @@ def create_app(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="The AI provider is temporarily unavailable.",
             ) from None
+        latency_ms = max(0, round((time.perf_counter() - started_at) * 1000))
 
         cleaned_answer = answer.strip()
         if not cleaned_answer:
@@ -426,7 +445,12 @@ def create_app(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="The AI provider returned an empty response.",
             )
-        return ChatResponse(response=cleaned_answer)
+        return ChatResponse(
+            response=cleaned_answer,
+            model=resolved_settings.model_name,
+            latency_ms=latency_ms,
+            timestamp=_utc_timestamp(),
+        )
 
     return application
 
