@@ -166,6 +166,20 @@ npm run build                     # production Next.js build
 npm audit --omit=dev              # production dependency audit
 ```
 
+### Optional live Groq smoke test
+
+The default test suite never calls Groq. To run the full live `/chat` response check, put your real key in the gitignored local `.env` (or export `GROQ_API_KEY`) and opt in explicitly:
+
+```bash
+# Git Bash / macOS / Linux
+RUN_LIVE_GROQ=1 python -m pytest -q tests/test_live_groq.py
+
+# Windows PowerShell
+$env:RUN_LIVE_GROQ="1"; python -m pytest -q tests/test_live_groq.py; Remove-Item Env:RUN_LIVE_GROQ
+```
+
+Without `RUN_LIVE_GROQ=1` the test is skipped automatically, including in CI. Never commit `.env` or a real key; the hygiene gate rejects key-like literals.
+
 ### CI pipeline (3 jobs)
 
 | Job | What it verifies |
@@ -195,7 +209,8 @@ npm audit --omit=dev              # production dependency audit
 │   └── ci_hygiene.py        # repository + secret hygiene gate
 ├── tests/
 │   ├── conftest.py          # placeholder test environment
-│   └── test_api.py          # API, metadata, validation, security tests
+│   ├── test_api.py          # API, metadata, validation, security tests
+│   └── test_live_groq.py    # opt-in live Groq /chat smoke test (skipped by default)
 ├── .env.example             # placeholder configuration only
 ├── .github/workflows/ci.yml # 3-job CI pipeline
 ├── eslint.config.mjs        # Next.js flat ESLint config
