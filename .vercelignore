@@ -1,0 +1,31 @@
+# Never upload local environment files or secrets to Vercel.
+.env
+.env.*
+*.pem
+
+# Local dependencies, caches, and build outputs.
+.venv/
+venv/
+node_modules/
+.next/
+out/
+build/
+coverage/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# Repository-only tooling, documentation, and tests.
+.github/
+scripts/
+tests/
+README.md
+requirements-dev.txt
+.gitignore
+.editorconfig
+.gitattributes
