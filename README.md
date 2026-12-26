@@ -2,7 +2,7 @@
 
 # Next.js + FastAPI AI Starter
 
-**Production-grade AI chat foundation for international engineering teams — live FastAPI observability, a hardened API boundary, and a live-verified Groq integration in one typed Next.js + Python stack.**
+**Production-grade AI chat foundation for international engineering teams — deployed live on Vercel with FastAPI observability, a hardened API boundary, and a live-verified Groq integration in one typed Next.js + Python stack.**
 
 [![GitHub Actions CI](https://img.shields.io/badge/GitHub_Actions_CI-3%2F3_passing-22C55E?logo=githubactions&logoColor=white)](https://github.com/Sohail-AI-Architect/nextjs-fastapi-ai-starter/actions/workflows/ci.yml)
 [![Next.js](https://img.shields.io/badge/Next.js-16.5.3-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
@@ -12,7 +12,9 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8.svg)](LICENSE)
 
-[Overview](#executive-overview) · [Architecture](#architecture) · [API Contract](#api-contract) · [Quick Start](#quick-start) · [Deployment](#production-deployment) · [Quality Gates](#verified-quality-gates)
+[Overview](#executive-overview) · [Live Deployment](#live-deployment) · [Architecture](#architecture) · [API Contract](#api-contract) · [Quick Start](#quick-start) · [Deployment](#production-deployment) · [Quality Gates](#verified-quality-gates)
+
+**Live on Vercel:** [Next.js frontend](https://nextjs-fastapi-ai-starter.vercel.app) · [FastAPI backend health](https://nextjs-fastapi-ai-api.vercel.app/health)
 
 </div>
 
@@ -20,7 +22,7 @@
 
 ## Executive Overview
 
-This repository is a client-ready reference architecture for shipping AI chat products on a modern TypeScript + Python stack. It pairs a handcrafted Next.js 16 App Router interface with a hardened FastAPI backend, the OpenAI Agents SDK, and Groq's OpenAI-compatible Chat Completions API. Everything is typed end to end, instrumented for live inspection, and enforced by a three-job CI pipeline from day one.
+This repository is a client-ready reference architecture for shipping AI chat products on a modern TypeScript + Python stack. It pairs a handcrafted Next.js 16 App Router interface with a hardened FastAPI backend, the OpenAI Agents SDK, and Groq's OpenAI-compatible Chat Completions API. Everything is typed end to end, instrumented for live inspection, and enforced by a three-job CI pipeline from day one. The reference deployment runs both services as separate Vercel projects from this single repository and is verified live end to end.
 
 ### Key Differentiators
 
@@ -30,6 +32,19 @@ This repository is a client-ready reference architecture for shipping AI chat pr
 - **Live-verified Groq integration** — OpenAI Agents SDK `0.30.0` routed through `OpenAIChatCompletionsModel` to Groq `openai/gpt-oss-120b`; the opt-in live smoke test validates `/health` and the full `/chat` response shape against the real provider.
 - **International-client ready** — clean dark editorial UI (`#0B0E13` canvas, `#11151C` surface, `#38BDF8` accent), responsive split workspace, accessible focus states, reduced-motion support, and PowerShell + macOS/Linux setup paths.
 - **No secrets in git** — all credentials are read from a gitignored `.env` at runtime; `.env.example` holds placeholders only, and `scripts/ci_hygiene.py` rejects key-like literals and forbidden files.
+
+## Live Deployment
+
+Both services are deployed in production on Vercel from this repository and were verified live end to end.
+
+| Service | Vercel project | Live URL | Verified |
+|---|---|---|---|
+| **Frontend** | `nextjs-fastapi-ai-starter` | [nextjs-fastapi-ai-starter.vercel.app](https://nextjs-fastapi-ai-starter.vercel.app) | `200 OK`; browser UI shows `FastAPI Connected · Groq · openai/gpt-oss-120b`, rendered a live reply with `353ms · 200 OK`, inspector recorded `200 OK`, and 0 console errors |
+| **Backend** | `nextjs-fastapi-ai-api` | [nextjs-fastapi-ai-api.vercel.app](https://nextjs-fastapi-ai-api.vercel.app) | `GET /health` → `200` with `provider: "groq"` and `model: "openai/gpt-oss-120b"`; `POST /chat` → `200` with a live Groq reply plus `model`, `latency_ms`, and UTC `timestamp`; CORS preflight → `200` for the frontend origin |
+
+- **Backend production environment:** `GROQ_API_KEY` (Vercel Secret), `BASE_URL=https://api.groq.com/openai/v1`, `MODEL_NAME=openai/gpt-oss-120b`, and `CORS_ORIGINS=https://nextjs-fastapi-ai-starter.vercel.app`.
+- **Frontend production environment:** `NEXT_PUBLIC_API_URL=https://nextjs-fastapi-ai-api.vercel.app`.
+- **Public demo boundary:** the live URLs are a shared, stateless demo protected by per-instance rate limits. Do not paste secrets, private data, or production credentials into the chat prompt.
 
 ## Live FastAPI Inspector
 
@@ -243,16 +258,24 @@ Copy `.env.example` to `.env` in the repository root. Both services load from th
 
 | Component | Recommended platform | Build and start | Required production environment |
 |---|---|---|---|
-| **Frontend** | Vercel | Install `npm ci`; build `npm run build`; platform-managed `next start` | `NEXT_PUBLIC_API_URL=https://<your-backend-domain>`; optional `NEXT_PUBLIC_CHAT_API_KEY` for non-sensitive demo keys only |
-| **Backend** | Render, Railway, or Fly.io | Install `pip install -r requirements.txt`; start `uvicorn main:app --host 0.0.0.0 --port <platform-port>` | `GROQ_API_KEY`, `BASE_URL=https://api.groq.com/openai/v1`, `MODEL_NAME=openai/gpt-oss-120b`, `CORS_ORIGINS=https://<your-frontend-domain>`; optional `CHAT_API_KEY`, rate-limit, and timeout variables |
+| **Frontend** | Vercel (live) | Install `npm ci`; build `npm run build`; platform-managed Next.js serving | `NEXT_PUBLIC_API_URL=https://<your-backend-domain>`; optional `NEXT_PUBLIC_CHAT_API_KEY` for non-sensitive demo keys only |
+| **Backend** | Vercel FastAPI preset (live), or Render / Railway / Fly.io | Vercel installs `[project].dependencies` from `pyproject.toml` and auto-detects `app` in `main.py` (`api/index.py` re-exports the same app); other hosts: `pip install -r requirements.txt` then `uvicorn main:app --host 0.0.0.0 --port <platform-port>` | `GROQ_API_KEY` (secret), `BASE_URL=https://api.groq.com/openai/v1`, `MODEL_NAME=openai/gpt-oss-120b`, `CORS_ORIGINS=https://<your-frontend-domain>`; optional `CHAT_API_KEY`, rate-limit, and timeout variables |
+
+### Vercel Deployment Notes
+
+- **Two projects, one repository.** `nextjs-fastapi-ai-api` uses the FastAPI framework preset; `nextjs-fastapi-ai-starter` uses the Next.js preset. Both deploy from the repository root without a separate backend folder.
+- **Keep Python dependencies in sync.** Because `pyproject.toml` is present, Vercel installs runtime packages from `[project].dependencies` there. Keep that pinned list aligned with `requirements.txt`, which remains the `pip`-based local and alternative-host install path.
+- **Entrypoint compatibility.** Vercel's FastAPI preset discovers `app` in `main.py`; `api/index.py` re-exports the same object for `/api` entrypoint compatibility, while `uvicorn main:app --reload --port 8000` remains the local command.
+- **Secrets never ship from the CLI.** `.vercelignore` excludes `.env`, `.env.*`, local dependency folders, caches, build artifacts, tests, scripts, and repository tooling from Vercel uploads. Runtime secrets are stored as Vercel project environment variables instead.
+- **Live wiring.** The backend project sets `CORS_ORIGINS=https://nextjs-fastapi-ai-starter.vercel.app`; the frontend project sets `NEXT_PUBLIC_API_URL=https://nextjs-fastapi-ai-api.vercel.app`. `NEXT_PUBLIC_*` values are inlined at build time, so redeploy the frontend after changing them.
 
 ### Deployment Checklist
 
 1. **Deploy the backend first** with `GROQ_API_KEY` stored in the platform's secret manager. Configure `/health` as the health-check path and confirm `GET /health` returns `provider: "groq"` and the expected model.
 2. **Lock down CORS** by setting `CORS_ORIGINS` to the exact production frontend origin(s), such as `https://your-app.vercel.app`. Wildcards and credentialed origins are rejected at startup.
 3. **Deploy the frontend** with `NEXT_PUBLIC_API_URL` pointing at the public HTTPS backend URL. `NEXT_PUBLIC_*` values are inlined at build time, so redeploy the frontend after changing them.
-4. **Keep provider credentials server-side.** Never place `GROQ_API_KEY` in Vercel, `NEXT_PUBLIC_*`, or any browser-accessible environment. If `CHAT_API_KEY` is enabled, pair it with `NEXT_PUBLIC_CHAT_API_KEY` only for non-sensitive demo protection, or add real user authentication at a gateway/proxy.
-5. **Respect the in-memory limiter boundary.** Rate-limit counters live in a single backend process; run one instance or add a shared limiter (for example Redis) before horizontal scaling.
+4. **Keep provider credentials server-side.** Store `GROQ_API_KEY` only as a backend secret (such as a Vercel Secret or your host's secret manager). Never place it in the frontend project, `NEXT_PUBLIC_*`, or any browser-accessible environment. If `CHAT_API_KEY` is enabled, pair it with `NEXT_PUBLIC_CHAT_API_KEY` only for non-sensitive demo protection, or add real user authentication at a gateway/proxy.
+5. **Respect the in-memory limiter boundary.** Rate-limit counters live in process memory and are not shared across workers, regions, or serverless instances. Run one backend instance or add a shared limiter (for example Redis) before horizontal scaling.
 
 ## Verified Quality Gates
 
@@ -260,17 +283,17 @@ All gates below were run locally and in GitHub Actions against the current codeb
 
 | Gate | Command | Verified result |
 |---|---|---|
-| Repository hygiene | `python scripts/ci_hygiene.py` | **PASS** — 25 files checked: UTF-8 without BOM, LF endings, final newlines, no trailing whitespace, no forbidden paths, no secret-like literals |
+| Repository hygiene | `python scripts/ci_hygiene.py` | **PASS** — 27 files checked: UTF-8 without BOM, LF endings, final newlines, no trailing whitespace, no forbidden paths, no secret-like literals |
 | Python lint | `ruff check .` | **PASS** — all checks passed |
-| Python formatting | `ruff format --check .` | **PASS** — 6 files already formatted |
-| Strict type check | `mypy .` | **PASS** — strict mode, 5 source files, 0 issues |
+| Python formatting | `ruff format --check .` | **PASS** — 7 files already formatted |
+| Strict type check | `mypy .` | **PASS** — strict mode, 6 source files, 0 issues |
 | Backend tests | `python -m pytest -q` | **PASS** — 43 passed, 1 skipped (live smoke test skipped by default) |
-| Live Groq smoke test | `RUN_LIVE_GROQ=1 python -m pytest -q tests/test_live_groq.py` | **PASS** — 1 passed in 5.60s against live Groq |
+| Live Groq smoke test | `RUN_LIVE_GROQ=1 python -m pytest -q tests/test_live_groq.py` | **PASS** — 1 passed in 6.41s against live Groq |
 | Frontend lint | `npm run lint` | **PASS** — ESLint clean |
 | TypeScript check | `npm run typecheck` | **PASS** — `tsc --noEmit` clean |
 | Production build | `npm run build` | **PASS** — Next.js 16.5.3 production build, 3/3 static pages generated |
 | Dependency audit | `npm audit` | **PASS** — 0 vulnerabilities |
-| GitHub Actions CI | `.github/workflows/ci.yml` | **PASS** — 3/3 jobs green ([latest verified run](https://github.com/Sohail-AI-Architect/nextjs-fastapi-ai-starter/actions/runs/51935200009)) |
+| GitHub Actions CI | `.github/workflows/ci.yml` | **PASS** — 3/3 jobs green on `main` ([view workflow runs](https://github.com/Sohail-AI-Architect/nextjs-fastapi-ai-starter/actions/workflows/ci.yml)) |
 
 ### GitHub Actions CI Pipeline
 
@@ -293,6 +316,8 @@ All gates below were run locally and in GitHub Actions against the current codeb
 
 ```text
 .
+├── api/
+│   └── index.py             # re-exports the FastAPI app for /api entrypoint compatibility
 ├── app/
 │   ├── globals.css          # #0B0E13 / #11151C / #38BDF8 editorial design system
 │   ├── layout.tsx           # metadata + root layout
@@ -305,11 +330,12 @@ All gates below were run locally and in GitHub Actions against the current codeb
 │   └── test_live_groq.py    # opt-in live Groq /chat smoke test (skipped by default)
 ├── .env.example             # placeholder configuration only
 ├── .github/workflows/ci.yml # 3-job CI pipeline
+├── .vercelignore            # keeps .env, caches, tests, and tooling out of Vercel uploads
 ├── eslint.config.mjs        # Next.js flat ESLint config
 ├── main.py                  # FastAPI app, settings, Groq agent, rate limiter
 ├── package.json             # Next.js 16 / React 19 / TypeScript 5.9
-├── pyproject.toml           # Ruff, Mypy, Pytest configuration
-├── requirements.txt         # pinned runtime dependencies
+├── pyproject.toml           # Vercel runtime dependencies + Ruff, Mypy, Pytest config
+├── requirements.txt         # pinned runtime dependencies for pip-based hosts and local setup
 └── requirements-dev.txt     # pinned development/test dependencies
 ```
 
@@ -318,7 +344,7 @@ All gates below were run locally and in GitHub Actions against the current codeb
 This is a hardened **starter and reference architecture**, not a complete multi-tenant SaaS product. Known limits are documented openly:
 
 - **Stateless conversations** — chat history and inspector payloads exist only in the browser tab; nothing is persisted server-side, and there is no streaming or conversation memory across requests. Avoid entering sensitive data in prompts.
-- **In-process rate limiting** — counters live in process memory, reset on restart, and are not shared across workers or regions. Use Redis or an edge/gateway limiter for horizontal scale.
+- **In-process rate limiting** — counters live in process memory, reset on restarts or cold starts, and are not shared across workers, serverless instances, or regions. On Vercel, each warm function instance enforces its own limit. Use Redis or an edge/gateway limiter for horizontal scale.
 - **Single optional shared key** — `CHAT_API_KEY` is not per-user authentication, sessions, authorization, or billing. Add real identity (OAuth/JWT) before exposing paid or private usage.
 - **Provider dependency** — availability, quotas, model behavior, and model lifetimes depend on Groq and the configured `BASE_URL` / `MODEL_NAME`.
 - **Public frontend variables** — `NEXT_PUBLIC_*` values are visible in the bundle by design; never put privileged secrets there.
