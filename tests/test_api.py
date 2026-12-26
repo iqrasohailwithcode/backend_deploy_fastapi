@@ -71,7 +71,7 @@ def test_health(client: TestClient) -> None:
 
 
 def test_health_reports_configured_model() -> None:
-    settings = make_settings(model_name="llama-3.3-70b-versatile")
+    settings = make_settings(model_name="openai/gpt-oss-120b")
     client = TestClient(main.create_app(settings=settings, chat_runner=static_runner()))
     response = client.get("/health")
     assert response.status_code == 200
@@ -79,14 +79,14 @@ def test_health_reports_configured_model() -> None:
     assert body["status"] == "ok"
     assert body["service"] == "fastapi"
     assert body["provider"] == "groq"
-    assert body["model"] == "llama-3.3-70b-versatile"
+    assert body["model"] == "openai/gpt-oss-120b"
     assert body["version"] == main.APP_VERSION
 
 
 def test_provider_defaults() -> None:
     assert main.PROVIDER_NAME == "groq"
     assert main.SERVICE_NAME == "fastapi"
-    assert main.DEFAULT_MODEL == "llama-3.3-70b-versatile"
+    assert main.DEFAULT_MODEL == "openai/gpt-oss-120b"
     assert main.DEFAULT_BASE_URL_EXAMPLE == "https://api.groq.com/openai/v1"
 
 
@@ -117,11 +117,11 @@ def test_chat_success_trims_message_and_calls_runner() -> None:
 
 
 def test_chat_returns_configured_model() -> None:
-    settings = make_settings(model_name="llama-3.3-70b-versatile")
+    settings = make_settings(model_name="openai/gpt-oss-120b")
     client = TestClient(main.create_app(settings=settings, chat_runner=static_runner()))
     response = client.post("/chat", json={"message": "hello"})
     assert response.status_code == 200
-    assert_chat_metadata(response.json(), model="llama-3.3-70b-versatile")
+    assert_chat_metadata(response.json(), model="openai/gpt-oss-120b")
 
 
 def test_chat_latency_reflects_runner_duration() -> None:
@@ -339,7 +339,7 @@ def test_settings_from_env_uses_defaults(monkeypatch: pytest.MonkeyPatch) -> Non
         monkeypatch.delenv(name, raising=False)
 
     settings = main.Settings.from_env()
-    assert settings.model_name == "llama-3.3-70b-versatile"
+    assert settings.model_name == "openai/gpt-oss-120b"
     assert settings.cors_origins == main.DEFAULT_CORS_ORIGINS
     assert settings.chat_api_key is None
     assert settings.rate_limit_requests == main.DEFAULT_RATE_LIMIT_REQUESTS

@@ -36,7 +36,7 @@ interface HealthResult {
 }
 
 const MAX_MESSAGE_LENGTH = 4000;
-const DEFAULT_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_MODEL = "openai/gpt-oss-120b";
 const HEALTH_TIMEOUT_MS = 5000;
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000"
@@ -491,8 +491,8 @@ export default function HomePage() {
           </h1>
           <p className="lede">
             A clean bridge between a handcrafted Next.js interface and a hardened
-            FastAPI agent powered by the OpenAI Agents SDK and Groq&apos;s Llama 3.3
-            70B. Typed end to end, instrumented with a live inspector, ready for your
+            FastAPI agent powered by the OpenAI Agents SDK and Groq&apos;s GPT-OSS
+            120B. Typed end to end, instrumented with a live inspector, ready for your
             next idea.
           </p>
         </div>

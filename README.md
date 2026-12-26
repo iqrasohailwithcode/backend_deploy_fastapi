@@ -2,13 +2,13 @@
 
 # Next.js + FastAPI AI Starter
 
-**A production-hardened full-stack AI chat starter — handcrafted Next.js App Router UI with a live FastAPI inspector, typed FastAPI backend, OpenAI Agents SDK, and Groq (Llama 3.3 70B).**
+**A production-hardened full-stack AI chat starter — handcrafted Next.js App Router UI with a live FastAPI inspector, typed FastAPI backend, OpenAI Agents SDK, and Groq (GPT-OSS 120B).**
 
 [![CI](https://github.com/Sohail-AI-Architect/nextjs-fastapi-ai-starter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Sohail-AI-Architect/nextjs-fastapi-ai-starter/actions/workflows/ci.yml)
 [![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.168-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![OpenAI Agents](https://img.shields.io/badge/OpenAI_Agents_SDK-0.30-412991?logo=openai&logoColor=white)](https://openai.github.io/openai-agents-python/)
-[![Groq](https://img.shields.io/badge/Groq-Llama_3.3_70B-F55036)](https://groq.com/)
+[![Groq](https://img.shields.io/badge/Groq-GPT_OSS_120B-F55036)](https://groq.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8.svg)](LICENSE)
 
 <br />
@@ -48,7 +48,7 @@ flowchart LR
     Browser -->|"POST /chat"| API
     API -->|"X-API-Key if configured"| Guard["API Key Guard<br/>Constant-time check"]
     Guard -->|"1-4000 chars"| Agent["OpenAI Agents SDK<br/>Python Assistant"]
-    Agent -->|"Chat Completions"| Model["Groq API<br/>Llama 3.3 70B"]
+    Agent -->|"Chat Completions"| Model["Groq API<br/>GPT-OSS 120B"]
     API -->|"Metadata"| Reply["response · model<br/>latency_ms · timestamp"]
     API -->|"Safe failures"| Errors["Sanitized errors<br/>401 / 422 / 429 / 502 / 504"]
 ```
@@ -77,12 +77,12 @@ The browser calls the FastAPI service directly at `NEXT_PUBLIC_API_URL` (default
 
 ```bash
 curl http://127.0.0.1:8000/health
-# {"status":"ok","service":"fastapi","provider":"groq","model":"llama-3.3-70b-versatile","version":"1.0.0"}
+# {"status":"ok","service":"fastapi","provider":"groq","model":"openai/gpt-oss-120b","version":"1.0.0"}
 
 curl -X POST http://127.0.0.1:8000/chat \
   -H "Content-Type: application/json" \
   -d '{"message": "Explain Python decorators with a short example."}'
-# {"response":"...","model":"llama-3.3-70b-versatile","latency_ms":412,"timestamp":"2026-12-26T12:00:00.000Z"}
+# {"response":"...","model":"openai/gpt-oss-120b","latency_ms":412,"timestamp":"2026-12-26T12:00:00.000Z"}
 
 # Only needed when CHAT_API_KEY is configured:
 curl -X POST http://127.0.0.1:8000/chat \
@@ -101,7 +101,7 @@ Copy `.env.example` to `.env` in the repository root. Both services load from th
 |---|---|---|---|---|
 | `GROQ_API_KEY` | Backend | Yes | — | Groq API key from [console.groq.com/keys](https://console.groq.com/keys). Never commit or expose it in the browser. |
 | `BASE_URL` | Backend | Yes | — | OpenAI-compatible Groq endpoint, example `https://api.groq.com/openai/v1`. |
-| `MODEL_NAME` | Backend | No | `llama-3.3-70b-versatile` | Groq model name passed to the OpenAI-compatible endpoint. |
+| `MODEL_NAME` | Backend | No | `openai/gpt-oss-120b` | Groq model name passed to the OpenAI-compatible endpoint. |
 | `CORS_ORIGINS` | Backend | No | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated explicit browser origins. Wildcards and credential-bearing URLs are rejected. |
 | `CHAT_API_KEY` | Backend | No | unset | When set (16+ characters), `/chat` requires a matching `X-API-Key` header. |
 | `RATE_LIMIT_REQUESTS` | Backend | No | `20` | Maximum requests per client per window (`1–1000`). |
@@ -109,6 +109,8 @@ Copy `.env.example` to `.env` in the repository root. Both services load from th
 | `REQUEST_TIMEOUT_SECONDS` | Backend | No | `30` | Upstream agent timeout (`1–120`). Exceeding it returns `504`. |
 | `NEXT_PUBLIC_API_URL` | Frontend | No | `http://127.0.0.1:8000` | Public base URL of the FastAPI backend, inlined at build time. |
 | `NEXT_PUBLIC_CHAT_API_KEY` | Frontend | No | unset | Optional browser-side value sent as `X-API-Key`. `NEXT_PUBLIC_*` values are visible in the bundle — use only a non-sensitive demo value behind TLS and rate limits. |
+
+> Groq periodically retires models. If `/chat` returns `502` with a `NotFoundError` in the server log, check the model IDs available to your account with `GET https://api.groq.com/openai/v1/models` and set `MODEL_NAME` to an available chat model (the default was verified against `openai/gpt-oss-120b`).
 
 ## Quick start
 
@@ -148,7 +150,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and start chatting. The top-bar status pill should switch to `FastAPI Connected · Groq · llama-3.3-70b-versatile`; the frontend defaults to `http://127.0.0.1:8000`, so set `NEXT_PUBLIC_API_URL` in `.env` if your backend runs elsewhere.
+Open [http://localhost:3000](http://localhost:3000) and start chatting. The top-bar status pill should switch to `FastAPI Connected · Groq · openai/gpt-oss-120b`; the frontend defaults to `http://127.0.0.1:8000`, so set `NEXT_PUBLIC_API_URL` in `.env` if your backend runs elsewhere.
 
 ## Quality gates
 

@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Next.js + FastAPI AI Starter",
   description:
-    "A production-hardened Next.js chat interface and live FastAPI inspector, powered by Groq (Llama 3.3 70B) and the OpenAI Agents SDK.",
+    "A production-hardened Next.js chat interface and live FastAPI inspector, powered by Groq (GPT-OSS 120B) and the OpenAI Agents SDK.",
 };
 
 export const viewport: Viewport = {

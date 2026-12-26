@@ -4,4 +4,4 @@ import os
 
 os.environ.setdefault("GROQ_API_KEY", "test-placeholder-groq-key")
 os.environ.setdefault("BASE_URL", "https://api.groq.com/openai/v1")
-os.environ.setdefault("MODEL_NAME", "llama-3.3-70b-versatile")
+os.environ.setdefault("MODEL_NAME", "openai/gpt-oss-120b")

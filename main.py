@@ -41,7 +41,7 @@ APP_NAME = "Next.js + FastAPI AI Starter"
 APP_VERSION = "1.0.0"
 SERVICE_NAME = "fastapi"
 PROVIDER_NAME = "groq"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 DEFAULT_BASE_URL_EXAMPLE = "https://api.groq.com/openai/v1"
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
     "http://localhost:3000",
@@ -237,6 +237,8 @@ def _build_agent_runner(settings: Settings) -> ChatRunner:
         timeout=float(settings.request_timeout_seconds),
         max_retries=1,
     )
+    # Groq's OpenAI-compatible API is routed through Chat Completions
+    # (POST /chat/completions) rather than the OpenAI Responses endpoint.
     model = OpenAIChatCompletionsModel(openai_client=client, model=settings.model_name)
     agent = Agent(
         name="Python Assistant",
